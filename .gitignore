@@ -1,2 +1,7 @@
 venv
+routes_and_api.md
+*.csv
+*.pyc
 instance
+celerybeat-schedule
+dump.rdb

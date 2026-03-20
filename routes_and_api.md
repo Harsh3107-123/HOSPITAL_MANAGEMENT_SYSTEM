@@ -1,33 +1,24 @@
-## user based routes
-- /api/home - user dashboard
-- /api/admin - admin dashboard
-- /api/register - user registeration 
-- /api/login
-- /login?include_auth_token
+## patient based routes
+-  /api/patient/dashboard   [method:GET]
+-  /api/patient/dashboard/history [method:GET]
+-  /api/patient/department_details/<int:dept-id> [method:GET]
+-  /api/patient/department_details/doctor_details/<int:doct-id> [method:GET]
+-  /api/patient/department_details/doctor_availability/<int:doct-id> [method:[GET,POST]]
+-  /api/patient/doctor_availability/book [method:POST]
 
-## transaction based api
 
-- api/get
-- api/create
-- api/update/<trans_id>
-- api/delete/<trans_id>
+## doctor api
+- /api/doctor/dashboard [method:GET]
+- /api/doctor/update [method:PUT]
+- /api/doctor/history [method:GET]
+- /api/doctor/availabity[method:POST]
 
-## transaction based routes
+## admin api
+- /api/admin/dashboard [method:GET]
+- /api/admin/add_doctor [method:POST]
+- /api/admin/patient_history[method:GET]
 
-- api/pay/<trans_id> #changing internal status from "pending' to "paid
-- api/delivery/<trans_id> 
-- api/review/<trans_id> # changing internal status from "requested" to "pending"
-- api/cancel/<trans_id> #  changing internal status from "pending" to "cancel"
 
-## possible internal status
-- requested
-- pending 
-- paid
-- cancelled
 
-## possible delivery status
-- in-process
-- in-transit
-- dispatched
-- out-for-delivery
-- delivered
+
+

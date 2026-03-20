@@ -1,83 +1,82 @@
 export default {
-  template: `
-    <div class="row border">
-      <div class="col" style="height: 750px;">
-        <div class="border mx-auto mt-5" style="height: 400px; width: 300px;">
-          
-          <h2 class="text-center">Login Form</h2>
-          <p class="mx-2 mt-2 text-danger">{{ message }}</p>
+    template: `
+<div class="d-flex justify-content-center align-items-center mt-5">
+  <div class="card shadow p-4" style="width: 350px;">
+    <h4 class="text-center mb-3">Login</h4>
 
-          <div class="mx-2 mb-3">
-            <label for="email" class="form-label">Email address</label>
-            <input
-              type="email"
-              class="form-control"
-              id="email"
-              v-model="formData.email"
-              placeholder="name@example.com"
-            >
-          </div>
+    <form @submit.prevent="loginUser">
 
-          <div class="mx-2 mb-3">
-            <label for="password" class="form-label">Password</label>
-            <input
-              type="password"
-              class="form-control"
-              id="password"
-              v-model="formData.password"
-            >
-          </div>
-
-          <div class="mx-2 mb-3 text-center">
-            <button class="btn btn-primary" @click="loginUser">
-              Login
-            </button>
-          </div>
-
-        </div>
+      <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input class="form-control" type="email" id="email" v-model="formData.email" required>
       </div>
+
+      <div class="mb-3">
+        <label for="password" class="form-label">Password</label>
+        <input class="form-control" type="password" id="password" v-model="formData.password" required>
+      </div>
+
+      <div class="d-grid">
+        <button class="btn btn-primary" type="submit">Login</button>
+      </div>
+
+    </form>
+
+    <p class="text-danger text-center mt-3">{{ message }}</p>
+
+    <div class="mb-3 text-center">
+      <p>Not a user? Register here!!</p>
+      <router-link to="/register" class="btn btn-warning my-2">Register</router-link>
     </div>
-  `,
 
-  data: function () {
-    return {
-      formData: {
-        email: "",
-        password: ""
-      },
-      message: ""
+  </div>
+</div>
+    `,
+
+    data() {
+        return {
+            formData: { email: "", password: "" },
+            message: ""
+        }
+    },
+
+    methods: {
+        loginUser() {
+            fetch('/api/login', {
+                method: 'POST',
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(this.formData)
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data["auth-token"]) {
+
+                    const role = data.roles[0]
+
+                    localStorage.setItem("auth-token", data["auth-token"])  
+                    localStorage.setItem("role", role)
+
+                    this.$emit("login", role)   
+
+                    if (role === "admin") {
+                        this.$router.push("/admin")
+                    } else if (role === "doctor") {
+                        this.$router.push("/doctor")
+                    } else {
+                        this.$router.push("/patient")
+                    }
+
+                } else {
+                    this.message = data.message
+                }
+            })
+            .catch(() => {
+                this.message = "Server error"
+            })
+        }
     }
-  },
-
-  methods: {
-    loginUser: function () {
-      fetch('/api/login', {
-        method: 'POST',
-        headers: {
-          "Content-Type": 'application/json'
-        },
-        body: JSON.stringify(this.formData)
-      })
-        .then(response => response.json())
-        .then(data => {
-          if (Object.keys(data).includes("auth-token")) {
-
-            localStorage.setItem("auth_token", data["auth-token"])
-            localStorage.setItem("id", data.id)
-            localStorage.setItem("username", data.username)
-
-            if (data.roles.includes('admin')) {
-              this.$router.push('/admin')
-            } else {
-              this.$router.push('/dashboard')
-            }
-
-          } else {
-            this.message = data.message
-          }
-        })
-    }
-  }
 }
-
-// remember that when preparing and vue app data must be an object while when creating a Component data must be function that is it should return some value
+  // I am using @submit.prevent instead of @click
+  // because forms reload the page by default.
+  // .prevent stops that reload and keeps this a SPA.
+  // Also this way login works when user presses Enter.

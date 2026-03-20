@@ -1,63 +1,68 @@
-export default {
-  template: `
-    <div class="row">
-      <div class="col" style="height: 750px;">
-        <div class="border mx-auto mt-5" style="height: 400px; width:300px;">
-          <h2 class="text-center">Register Form</h2>
+export default{
+    template:
+    `
+<div class="d-flex justify-content-center align-item-center mt-5">
+    <div class="card shadow p-4" style="width: 350px;">
+        <h4 class="text-center mb-3">Register</h4>
+        <form @submit.prevent="registerUser">
+            <div class="mb-3">
+                <label for="email" class="form-label">Email</label>
+                <input class="form-control" type="email" id="email" v-model="formData.email" placeholder="abc@gmail.com"
+                    required>
+            </div>
 
-          <div>
-            <label for="email">Enter your Email</label>
-            <input type="email" id="email" v-model="formData.email">
-          </div>
+            <div class="mb-3">
+                <label for="password" class="form-label">Password</label>
+                <input class="form-control" type="password" id="password" v-model="formData.password" required>
+            </div>
 
-          <div>
-            <label for="pass">Enter your Password</label>
-            <input type="password" id="pass" v-model="formData.password">
-          </div>
+            <div class="mb-3">
+                <label for="username">Username</label>
+                <input type="text" id="username" class="form-control" v-model="formData.username">
+            </div>
 
-          <div>
-            <label for="username">Enter your Username</label>
-            <input type="text" id="username" v-model="formData.username">
-          </div>
-
-          <div>
-            <button type="button" class="btn btn-primary" @click="registerUser">
-              Register
-            </button>
-          </div>
-
-        </div>
-      </div>
+            <div class="mb-3">
+                <label for="Mobile_no">Mobile_no</label>
+                <input type="text" id="username" class="form-control" v-model="formData.mobile_no">
+            </div>
+            
+            <div class="d-grid">
+                <button class="btn btn-primary" type="submit">
+                    Register
+                </button>
+            </div>
+        </form>
     </div>
-  `,
 
-  data: function () {
-    return {
-      formData: {
-        email: "",
-        password: "",
-        username:""
-      }
+</div>
+    `
+    ,
+    data:function(){
+        return {
+            formData:{
+                "email":"",
+                "password":"",
+                "username":"",
+                "mobile_no":"",
+            },
+            "message":""
+        }
+    },
+    methods:{
+        registerUser:function(){
+            fetch("/api/register_patient",{
+                method:"POST",
+                headers:{
+                    "Content-type":"application/json"
+                },
+                body:JSON.stringify(this.formData)
+            })
+            .then(response=>response.json())
+            .then(data=>{
+                this.message=data.message
+                alert(this.message)
+                this.$router.push('/login').then(()=>window.location.reload())
+            })
+        }
     }
-  },
-
-  methods: {
-    registerUser: function () {
-      fetch("/api/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(this.formData)
-      })
-        .then(response => response.json())
-        .then(data => {
-            alert(data.message)
-          this.$router.push("/login")
-        })
-        .catch(err => {
-          console.error("Register error:", err)
-        })
-    }
-  }
 }

@@ -1,10 +1,12 @@
-export default {
+export default{
     template:
-    `<div class="row">
+    `
+    <div class="row">
         <div class="col" >
             <div class="border text-center mt-2">
-                <p>Fast Logistics  | &copy; copyright 2025 | created at IITM</p>
+                <p>HMS  | &copy; copyright 2026 | created at IITM</p>
             </div>
         </div>
-    </div>`
+    </div>
+    `
 }

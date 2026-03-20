@@ -1,0 +1,241 @@
+openapi: 3.0.0
+info:
+  title: Hospital Management System API
+  description: REST API for Hospital Management System supporting Admin, Doctor and Patient operations
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000
+
+paths:
+
+  /api/register_patient:
+    post:
+      summary: Register a new patient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+                mobile_no:
+                  type: string
+      responses:
+        "201":
+          description: Patient registered successfully
+
+  /api/login:
+    post:
+      summary: Login user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Login successful
+
+  /api/patient/dashboard:
+    get:
+      summary: Get patient dashboard details
+      responses:
+        "200":
+          description: Dashboard data returned
+
+  /api/appointment_cancel/{appoint_id}:
+    put:
+      summary: Cancel appointment
+      parameters:
+        - name: appoint_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Appointment cancelled
+
+  /api/patient/dashboard/history:
+    get:
+      summary: Get patient medical history
+      responses:
+        "200":
+          description: Patient history returned
+
+  /api/patient/department_details/{dept_id}:
+    get:
+      summary: Get department details
+      parameters:
+        - name: dept_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Department information returned
+
+  /api/patient/department_details/doctor_details/{doct_id}:
+    get:
+      summary: Get doctor details
+      parameters:
+        - name: doct_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Doctor details returned
+
+  /api/patient/department_details/{doct_id}/doctor_availability:
+    get:
+      summary: Get doctor available slots
+      parameters:
+        - name: doct_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Doctor availability slots returned
+
+    post:
+      summary: Book appointment with doctor
+      parameters:
+        - name: doct_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Appointment booked
+
+  /api/patient/edit:
+    get:
+      summary: Get patient profile
+      responses:
+        "200":
+          description: Patient profile returned
+
+    put:
+      summary: Update patient profile
+      responses:
+        "200":
+          description: Profile updated
+
+  /api/patient/departments/{department}:
+    get:
+      summary: Search departments
+      parameters:
+        - name: department
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Departments returned
+
+  /api/doctor/get:
+    get:
+      summary: Doctor dashboard
+      responses:
+        "200":
+          description: Doctor dashboard returned
+
+  /api/doctor/availability:
+    get:
+      summary: Get doctor availability slots
+      responses:
+        "200":
+          description: Slots returned
+
+  /api/doctor/post_availability:
+    post:
+      summary: Update doctor availability
+      responses:
+        "200":
+          description: Availability updated
+
+  /api/admin/get:
+    get:
+      summary: Admin dashboard
+      responses:
+        "200":
+          description: Admin dashboard returned
+
+  /api/admin/delete/{id}:
+    delete:
+      summary: Delete user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User deleted
+
+  /api/admin/put/{id}:
+    put:
+      summary: Enable or disable user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User status updated
+
+  /api/admin/departments:
+    get:
+      summary: Get list of departments
+      responses:
+        "200":
+          description: Departments returned
+
+  /api/admin/search_patient/{patientname}:
+    get:
+      summary: Search patients
+      parameters:
+        - name: patientname
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Patients returned
+
+  /api/admin/search_doctor/{doctorname}:
+    get:
+      summary: Search doctors
+      parameters:
+        - name: doctorname
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Doctors returned

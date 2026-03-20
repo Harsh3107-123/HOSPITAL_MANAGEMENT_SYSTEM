@@ -1,47 +1,82 @@
-from .database import db
 from flask_security import UserMixin,RoleMixin
+from .database import db
+from datetime import datetime
 
-#These Usermixin and Rolemixn are tiny helper classes which allow is_authenticated,has_role functionality
-class user(db.Model,UserMixin):
-    #These are the attribute which are neccessary for flask security
+class User(db.Model,UserMixin):
+    __tablename__="user"
     id=db.Column(db.Integer,primary_key=True)
-    email=db.Column(db.String,unique=True,nullable=False)
+    username=db.Column(db.String,nullable=False,unique=True)
+    email=db.Column(db.String,nullable=False,unique=True)
     password=db.Column(db.String,nullable=False)
-    fs_uniquifier=db.Column(db.String,unique=True,nullable=False) #for session/ token management 
-    active=db.Column(db.Boolean,default="True",nullable=False)# to control the access of the user
-    roles=db.relationship("role",backref="users",secondary="userroles")
-    username=db.Column(db.String,unique=True,nullable=False)
-    transactions=db.relationship("transaction",backref="user")
-    #extra attribute in general to the user (can be added)
-    #UserRoles(table)-------->user_roles(default behaviour of flasksqlalchemy)
+    mobile_no=db.Column(db.String,unique=True)
+    active=db.Column(db.Boolean,default=True,nullable=False)
+    fs_uniquifier=db.Column(db.String,nullable=False,unique=True)
+    roles=db.relationship("Role",backref="users",secondary="userrole")
+    description=db.Column(db.String,nullable=False,default="Basically User")
+    department=db.Column(db.Integer,db.ForeignKey("department.id"),nullable=True)
     
-class role(db.Model,RoleMixin):
+    appointments_as_patient = db.relationship("Appointment",
+        foreign_keys="Appointment.patient_id",
+        backref="patient",
+        cascade="all,delete-orphan"
+        )
+
+    appointments_as_doctor = db.relationship(
+        "Appointment",
+        foreign_keys="Appointment.doctor_id",
+        backref="doctor",
+        cascade="all,delete-orphan"
+    )
+    
+class Role(db.Model,RoleMixin):
+    __tablename__="role"
     id=db.Column(db.Integer,primary_key=True)
-    name=db.Column(db.String,nullable=False)
+    name=db.Column(db.String,nullable=False,unique=True)
     description=db.Column(db.String)
     
-class userroles(db.Model):
+class UserRole(db.Model):
+    __tablename__="userrole"
     id=db.Column(db.Integer,primary_key=True)
-    #Roles----->roles(default behaviour of flask sql alchemy)
-    user_id=db.Column(db.Integer,db.ForeignKey("user.id"),nullable=False)
     role_id=db.Column(db.Integer,db.ForeignKey("role.id"),nullable=False)
+    user_id=db.Column(db.Integer,db.ForeignKey("user.id"),nullable=False)
     
-class city(db.Model):
+class Appointment(db.Model):
+    __tablename__="appointment"
     id=db.Column(db.Integer,primary_key=True)
-    name=db.Column(db.String,nullable=False)
-   
-# one user and many transaction 
-class transaction(db.Model):
-    id=id=db.Column(db.Integer,primary_key=True)
-    name=db.Column(db.String,nullable=False)
-    type=db.Column(db.String,nullable=False )
-    date=db.Column(db.String,nullable=False)
-    delivery=db.Column(db.String,nullable=False,default="to be updated")
-    source=db.Column(db.String,nullable=False)
-    destination=db.Column(db.String,nullable=False)
-    internal_status=db.Column(db.String,nullable=False,default="requested")
-    delivery_status=db.Column(db.String,nullable=False,default="to be updated")
+    patient_id=db.Column(db.Integer,db.ForeignKey("user.id"),nullable=False)
+    doctor_id=db.Column(db.Integer,db.ForeignKey("user.id"),nullable=False)
+    visit_type=db.Column(db.String,default="Yet to be updated")
+    date=db.Column(db.Date,nullable=False)
+    start_time=db.Column(db.Time,nullable=False)
+    end_time=db.Column(db.Time,nullable=False)
+    status=db.Column(db.String,nullable=False,default="booked")#booked,completed,cancel
+    treatment=db.relationship("Treatment",backref="appointment",uselist=False,cascade="all,delete-orphan")
+    
+    
+class Treatment(db.Model):
+    __tablename__="treatment"
+    id=db.Column(db.Integer,primary_key=True)
+    appointment_id=db.Column(db.Integer,db.ForeignKey("appointment.id"),nullable=False)
+    test_done=db.Column(db.String,nullable=True,default="yet to be updated by doctor")
+    diagnosis=db.Column(db.String,nullable=True,default="yet to be updated by doctor")
+    prescription=db.Column(db.String,nullable=True,default="yet to be updated by doctor")
+    notes=db.Column(db.String,nullable=True,default="yet to be updated by doctor")
+    
+class Department(db.Model):
+    __tablename__="department"
+    id=db.Column(db.Integer,primary_key=True)
+    department_name=db.Column(db.String,nullable=False)
     description=db.Column(db.String,nullable=False)
-    amount=db.Column(db.Integer,default=1000)
-    user_id=db.Column(db.Integer,db.ForeignKey("user.id"))
+    doctors=db.relationship("User",backref="user.id")
+    
+class Doctor_Availability(db.Model):
+    __tablename__="doctor_availability"
+    id=db.Column(db.Integer,primary_key=True)
+    doctor_id=db.Column(db.Integer,db.ForeignKey("user.id"),nullable=False)
+    date=db.Column(db.Date,nullable=False)
+    starttime=db.Column(db.Time,nullable=False)
+    endtime=db.Column(db.Time,nullable=False)
+    is_available=db.Column(db.Boolean,default=False)
+    is_booked=db.Column(db.Boolean,default=False)
+    
     

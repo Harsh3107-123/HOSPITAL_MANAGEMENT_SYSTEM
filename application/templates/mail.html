@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <title>Monthly Report</title>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="card shadow-sm mt-4 p-2">
+
+            <div class="card-header text-center">
+                List Of All the Appointments In A Month
+            </div>
+
+            <div class="card-body my-2">
+
+                <table class="table table-hover table-bordered align-middle text-center">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Patient Name</th>
+                            <th>Doctor Name</th>
+                            <th>Diagnosis</th>
+                            <th>Prescription</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+
+                    {% if data %}
+
+                    <tbody>
+
+                        {% for hist in data %}
+
+                        <tr>
+                            <td>{{ hist.appointment_id }}</td>
+                            <td>{{ hist.patient_name }}</td>
+                            <td>{{ hist.doctor_name }}</td>
+                            <td>{{ hist.diagnosis }}</td>
+                            <td>{{ hist.prescription }}</td>
+                            <td>{{ hist.medicines_and_suggestion }}</td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                    {% else %}
+
+                    <tbody>
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                No Appointments
+                            </td>
+                        </tr>
+                    </tbody>
+
+                    {% endif %}
+
+                </table>
+
+            </div>
+        </div>
+
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+
+</html>
