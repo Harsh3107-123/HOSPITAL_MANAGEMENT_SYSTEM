@@ -4,6 +4,35 @@ export default{
 <div class="container-fluid my-4">
 <h1 class="text-start fw-light mx-4">Welcome {{username}}</h1>
 
+        <section class="card p-3 mb-4">
+            <h2 class="h5">Departments</h2>
+            <ul class="list-group list-group-flush mb-3">
+                <li v-for="item in departments" :key="item.id" class="list-group-item">
+                    <strong>{{ item.name }}</strong> — {{ item.description }}
+                    <button type="button" class="btn btn-sm btn-outline-primary ms-2"
+                        @click="department = Object.assign({}, item)">Edit</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger ms-2"
+                        @click="deleteDepartment(item)">Delete</button>
+                </li>
+            </ul>
+            <form class="row g-2" @submit.prevent="saveDepartment">
+                <div class="col-md-4">
+                    <label class="form-label" for="department-name">Department name</label>
+                    <input id="department-name" class="form-control" required v-model.trim="department.name">
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label" for="department-description">Description</label>
+                    <input id="department-description" class="form-control" required v-model.trim="department.description">
+                </div>
+                <div class="col-md-3 align-self-end">
+                    <button class="btn btn-primary">{{ department.id ? "Save changes" : "Add department" }}</button>
+                    <button v-if="department.id" type="button" class="btn btn-link"
+                        @click="resetDepartment">Cancel</button>
+                </div>
+            </form>
+            <p v-if="departmentMessage" class="mt-2 mb-0" role="status">{{ departmentMessage }}</p>
+        </section>
+
         <div class="row mb-4">
 
             <div class="col-md-6">
@@ -154,6 +183,9 @@ export default{
             searchDoctor:"",
             searchPatient:"",
             username:"",
+            departments: [],
+            department: {name: "", description: ""},
+            departmentMessage: "",
             doctors:[],
             patients:[],
             appointments:[],
@@ -164,8 +196,55 @@ export default{
     },
     mounted(){
         this.loaddata()
+        this.loadDepartments()
     },
     methods:{
+        async departmentRequest(method, id, data) {
+            const path = "/api/admin/manage_departments" + (id ? "/" + id : "")
+            const response = await fetch(path, {
+                method,
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authentication-token": localStorage.getItem("auth-token")
+                },
+                body: data ? JSON.stringify(data) : undefined
+            })
+            const result = await response.json()
+            if (!response.ok) throw new Error(result.message || "Department request failed.")
+            return result
+        },
+        async loadDepartments() {
+            try {
+                this.departments = await this.departmentRequest("GET")
+            } catch (error) {
+                this.departmentMessage = error.message
+            }
+        },
+        resetDepartment() {
+            this.department = {name: "", description: ""}
+        },
+        async saveDepartment() {
+            try {
+                const {id, name, description} = this.department
+                const result = await this.departmentRequest(id ? "PUT" : "POST", id, {name, description})
+                this.departmentMessage = result.message
+                this.resetDepartment()
+                await this.loadDepartments()
+            } catch (error) {
+                this.departmentMessage = error.message
+            }
+        },
+        async deleteDepartment(item) {
+            if (!window.confirm("Delete " + item.name + "?")) return
+            try {
+                const result = await this.departmentRequest("DELETE", item.id)
+                this.departmentMessage = result.message
+                this.resetDepartment()
+                await this.loadDepartments()
+            } catch (error) {
+                this.departmentMessage = error.message
+            }
+        },
         loaddata(){
             fetch("/api/admin/get",
                 {

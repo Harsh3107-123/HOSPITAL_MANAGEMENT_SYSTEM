@@ -450,6 +450,52 @@ class Department_list(Resource):
 
         return department
     
+class DepartmentAdmin(Resource):
+    method_decorators = [roles_required("admin"), auth_required("token")]
+
+    def get(self):
+        items = Department.query.order_by(Department.department_name).all()
+        return [{"id": item.id, "name": item.department_name, "description": item.description}
+                for item in items]
+
+    def post(self):
+        return self.save(Department())
+
+    def put(self, department_id):
+        department = db.session.get(Department, department_id)
+        if department is None:
+            return {"message": "Department not found."}, 404
+        return self.save(department)
+
+    def delete(self, department_id):
+        department = db.session.get(Department, department_id)
+        if department is None:
+            return {"message": "Department not found."}, 404
+        if department.doctors:
+            return {"message": "Move doctors to another department first."}, 409
+        db.session.delete(department)
+        db.session.commit()
+        return {"message": "Department deleted."}
+
+    def save(self, department):
+        data = request.get_json(silent=True) or {}
+        name = str(data.get("name", "")).strip()
+        description = str(data.get("description", "")).strip()
+        if not name or not description:
+            return {"message": "Enter a department name and description."}, 400
+        existing = Department.query.filter(db.func.lower(Department.department_name) == name.lower()).first()
+        if existing is not None and existing.id != department.id:
+            return {"message": "That department name is already used."}, 409
+        department.department_name = name
+        department.description = description
+        db.session.add(department)
+        db.session.commit()
+        return {"message": "Department saved."}
+
+
+api.add_resource(DepartmentAdmin, "/api/admin/manage_departments",
+                 "/api/admin/manage_departments/<int:department_id>")
+
 api.add_resource(Doctor,"/api/doctor/get","/api/post/doctor_availability","/api/doctor/put_status/<int:appointment_id>")
 
 api.add_resource(Doctor_patient,"/api/put/<int:appointment_id>","/api/get/patient_history/<int:patient_id>")
