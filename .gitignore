@@ -5,3 +5,8 @@ routes_and_api.md
 instance
 celerybeat-schedule
 dump.rdb
+
+# Local environment secrets
+.env
+.env.*
+!.env.example

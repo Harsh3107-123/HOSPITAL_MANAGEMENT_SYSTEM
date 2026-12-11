@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from hmac import compare_digest
+from urllib.parse import urlsplit
 
 import requests
 from flask import Blueprint, abort, current_app, jsonify, request
@@ -53,7 +54,11 @@ def send_scheduled_jobs():
             if appointments:
                 times = sorted(item.start_time.strftime("%H:%M") for item in appointments)
                 message += " Times: " + ", ".join(times)
-            requests.post(webhook, json={"text": message}, timeout=10).raise_for_status()
+            if urlsplit(webhook).hostname in {"discord.com", "discordapp.com"}:
+                payload = {"content": message, "allowed_mentions": {"parse": []}}
+            else:
+                payload = {"text": message}
+            requests.post(webhook, json=payload, timeout=10).raise_for_status()
 
         results["reminders"] = run_once("reminders", today.isoformat(), remind)
     else:
