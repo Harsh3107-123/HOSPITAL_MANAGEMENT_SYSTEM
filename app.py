@@ -137,12 +137,15 @@ with app.app_context():
         )
 
     if not app.security.datastore.find_user(email="doctor1@gmail.com"):
+        department = Department.query.filter_by(department_name="Cardiology").first()
+        if department is None:
+            department = Department.query.order_by(Department.id).first()
         demo_users["doctor"] = app.security.datastore.create_user(
             email="doctor1@gmail.com",
             username="doctor1",
             password=hash_password("doctor1@123"),
             mobile_no="1233467890",
-            department=1,
+            department=department.id,
             description="Dr. Anita Sharma is a Cardiologist with 10 years of experience in treating heart and blood vessel disorders. She consults patients, prescribes medications, and performs routine cardiac checkups.",
             roles=["doctor"],
         )
