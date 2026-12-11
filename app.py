@@ -20,10 +20,13 @@ DEMO = os.getenv("VERCEL") == "1" or os.getenv("HOSPITAL_DEMO") == "1"
 
 
 def create_app():
-    app = Flask(__name__)
+    if DEMO:
+        app = Flask(__name__, instance_path=mkdtemp(prefix="hospital-demo-"))
+    else:
+        app = Flask(__name__)
     app.config.from_object(local_development_config)
     if DEMO:
-        database_path = Path(mkdtemp(prefix="hospital-demo-")) / "hospital.db"
+        database_path = Path(app.instance_path) / "hospital.db"
         app.config.update(
             DEBUG=False,
             SQLALCHEMY_DATABASE_URI=f"sqlite:///{database_path.as_posix()}",
