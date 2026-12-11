@@ -48,7 +48,6 @@ def create_app():
     cache.init_app(app)
     datastore = SQLAlchemyUserDatastore(db, User, Role)
     app.security = Security(app, datastore)
-    app.app_context().push()
     return app
 
 
@@ -148,7 +147,8 @@ with app.app_context():
         db.session.commit()
 
 
-from application.routes import *
+with app.app_context():
+    import application.routes
 
 if not DEMO:
     @celery.on_after_finalize.connect
