@@ -93,11 +93,24 @@ def send_monthly_report():
                 "Fictional appointment summary\n" +
                 "\n".join(f"{name}: {counts[name]}" for name in ("booked", "completed", "cancel"))
             )
-            with smtplib.SMTP(smtp["HOST"], int(smtp["PORT"] or "587"), timeout=10) as mail:
-                mail.starttls(context=ssl.create_default_context())
+            context = ssl.create_default_context()
+            port = int(smtp["PORT"] or "587")
+            if port == 465:
+                mail = smtplib.SMTP_SSL(smtp["HOST"], port, timeout=10, context=context)
+            else:
+                try:
+                    mail = smtplib.SMTP(smtp["HOST"], port, timeout=10)
+                    mail.starttls(context=context)
+                except smtplib.SMTPServerDisconnected:
+                    if smtp["HOST"].lower() != "smtp.gmail.com" or port != 587:
+                        raise
+                    mail = smtplib.SMTP_SSL(smtp["HOST"], 465, timeout=10, context=context)
+            try:
                 mail.login(smtp["USER"], smtp["PASSWORD"])
                 mail.send_message(message)
                 print("SMTP accepted the hospital monthly report", flush=True)
+            finally:
+                mail.close()
 
         results["monthly_report"] = run_once("monthly_report", start.isoformat(), send_report)
     else:
