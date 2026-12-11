@@ -28,15 +28,15 @@ def run_once(job, period, deliver):
         deliver()
         db.session.add(HostedJobRun(job=job, period=period))
         db.session.commit()
-    except (requests.RequestException, OSError, smtplib.SMTPException):
+    except (requests.RequestException, OSError, smtplib.SMTPException) as error:
         db.session.rollback()
-        current_app.logger.warning("Delivery failed for %s", job)
+        current_app.logger.warning("Delivery failed for %s (%s, code %s)", job, type(error).__name__, getattr(error, "smtp_code", "n/a"))
         return "delivery failed"
     return "sent"
 
 
-@jobs.get("/api/cron/hospital")
-def send_scheduled_jobs():
+@jobs.before_request
+def authorize_job():
     secret = os.getenv("CRON_SECRET")
     supplied = request.headers.get("Authorization", "")
     if not secret or not compare_digest(supplied, f"Bearer {secret}"):
@@ -44,6 +44,8 @@ def send_scheduled_jobs():
     if not current_app.config.get("PORTFOLIO_INTERACTIVE"):
         return jsonify(message="Interactive database setup is required."), 503
 
+@jobs.get("/api/cron/hospital")
+def send_daily_reminders():
     today = datetime.now(timezone.utc).date()
     results = {}
     webhook = os.getenv("HOSPITAL_REMINDER_WEBHOOK")
@@ -64,34 +66,41 @@ def send_scheduled_jobs():
     else:
         results["reminders"] = "delivery destination missing"
 
-    if today.day == 1:
-        smtp = {key: os.getenv(f"HOSPITAL_SMTP_{key}") for key in (
-            "HOST", "PORT", "USER", "PASSWORD", "FROM", "TO",
-        )}
-        if all(smtp[key] for key in ("HOST", "USER", "PASSWORD", "FROM", "TO")):
-            end = today
-            start = (today - timedelta(days=1)).replace(day=1)
+    return jsonify(results), 502 if "delivery failed" in results.values() else 200
 
-            def send_report():
-                statuses = db.session.query(Appointment.status).filter(
-                    Appointment.date >= start, Appointment.date < end,
-                )
-                counts = Counter(status for (status,) in statuses)
-                message = EmailMessage()
-                message["Subject"] = f"Hospital demo appointment report for {start:%B %Y}"
-                message["From"] = smtp["FROM"]
-                message["To"] = smtp["TO"]
-                message.set_content(
-                    "Fictional appointment summary\n" +
-                    "\n".join(f"{name}: {counts[name]}" for name in ("booked", "completed", "cancel"))
-                )
-                with smtplib.SMTP(smtp["HOST"], int(smtp["PORT"] or "587"), timeout=10) as mail:
-                    mail.starttls(context=ssl.create_default_context())
-                    mail.login(smtp["USER"], smtp["PASSWORD"])
-                    mail.send_message(message)
 
-            results["monthly_report"] = run_once("monthly_report", start.isoformat(), send_report)
-        else:
-            results["monthly_report"] = "email configuration missing"
+@jobs.get("/api/cron/hospital-monthly-report")
+def send_monthly_report():
+    today = datetime.now(timezone.utc).date()
+    results = {}
+    smtp = {key: os.getenv(f"HOSPITAL_SMTP_{key}") for key in (
+        "HOST", "PORT", "USER", "PASSWORD", "FROM", "TO",
+    )}
+    if all(smtp[key] for key in ("HOST", "USER", "PASSWORD", "FROM", "TO")):
+        end = today.replace(day=1)
+        start = (end - timedelta(days=1)).replace(day=1)
+
+        def send_report():
+            statuses = db.session.query(Appointment.status).filter(
+                Appointment.date >= start, Appointment.date < end,
+            )
+            counts = Counter(status for (status,) in statuses)
+            message = EmailMessage()
+            message["Subject"] = f"Hospital demo appointment report for {start:%B %Y}"
+            message["From"] = smtp["FROM"]
+            message["To"] = smtp["TO"]
+            message.set_content(
+                "Fictional appointment summary\n" +
+                "\n".join(f"{name}: {counts[name]}" for name in ("booked", "completed", "cancel"))
+            )
+            with smtplib.SMTP(smtp["HOST"], int(smtp["PORT"] or "587"), timeout=10) as mail:
+                mail.starttls(context=ssl.create_default_context())
+                mail.login(smtp["USER"], smtp["PASSWORD"])
+                mail.send_message(message)
+                print("SMTP accepted the hospital monthly report", flush=True)
+
+        results["monthly_report"] = run_once("monthly_report", start.isoformat(), send_report)
+    else:
+        results["monthly_report"] = "email configuration missing"
 
     return jsonify(results), 502 if "delivery failed" in results.values() else 200

@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/cron/hospital", "schedule": "0 2 * * *" }
+    { "path": "/api/cron/hospital", "schedule": "0 2 * * *" },
+    { "path": "/api/cron/hospital-monthly-report", "schedule": "0 2 1 * *" }
   ]
 }
