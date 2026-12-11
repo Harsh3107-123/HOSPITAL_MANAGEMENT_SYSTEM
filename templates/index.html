@@ -9,6 +9,17 @@
     <title>Hospital Management APP</title>
 </head>
 <body>
+    {% if config.PORTFOLIO_DEMO %}
+    <aside class="container alert alert-info mt-3">
+        <strong>Portfolio demo</strong>
+        <p class="mb-1">All records are fictional. Browse sample appointments and dashboards. Changes, reminders, and reports are disabled.</p>
+        <ul class="mb-0">
+            <li>Patient: <code>patient1@gmail.com</code> / <code>patient1@123</code></li>
+            <li>Doctor: <code>doctor1@gmail.com</code> / <code>doctor1@123</code></li>
+            <li>Admin: <code>admin123@gmail.com</code> / <code>admin@123</code></li>
+        </ul>
+    </aside>
+    {% endif %}
     <div id="app"></div>
 </body>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
