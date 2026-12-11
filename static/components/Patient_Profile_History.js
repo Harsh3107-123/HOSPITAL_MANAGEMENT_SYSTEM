@@ -86,9 +86,18 @@ export default{
                     }
                 }
             )
-            .then(res=>res.json())
-            .then((data)=>{
-                window.location.href=`/api/patient/download/${data.id}`
+            .then(async response => {
+                if (!response.ok) {
+                    const data = await response.json()
+                    alert(data.message || "Unable to export appointments.")
+                    return
+                }
+                const url = URL.createObjectURL(await response.blob())
+                const link = document.createElement("a")
+                link.href = url
+                link.download = "appointment-history.csv"
+                link.click()
+                setTimeout(() => URL.revokeObjectURL(url), 1000)
             })
         }
     }

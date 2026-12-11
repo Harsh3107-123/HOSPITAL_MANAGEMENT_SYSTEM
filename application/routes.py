@@ -1,12 +1,13 @@
-from flask import current_app as app , jsonify,request,render_template,send_from_directory
+from flask import current_app as app, jsonify, request, render_template, Response
+import csv
+from io import StringIO
+from sqlalchemy.exc import IntegrityError
 from application.database import db
 from flask_security import hash_password,auth_required,roles_required,current_user,verify_password,login_user
 from application.models import *
 from .utils import appointment,roles
 from datetime import datetime,timedelta
 # from werkzeug.security import generate_password_hash,check_password_hash
-from application.tasks import csv_report
-from celery.result import AsyncResult
 
 @app.route("/",methods=["GET"])
 def home():
@@ -15,19 +16,32 @@ def home():
 #the thing here is that we need to only post as the get request will be handled by VUE
 @app.post("/api/register_patient")
 def create_user():
-    credentials=request.get_json()
-    if not app.security.datastore.find_user(email=credentials["email"]) and not app.security.datastore.find_user(mobile_no=credentials["mobile_no"]) and not app.security.datastore.find_user(username=credentials["username"]) :
-        if len(credentials["password"])>=8:
-            app.security.datastore.create_user(email=credentials["email"],
-            username=credentials["username"],password=hash_password(credentials["password"]),mobile_no=credentials["mobile_no"],roles=["patient"]);db.session.commit()
-            return jsonify({
-        "message":"You have successfully registered as patient"}),201
-        else:
-            return jsonify({"message":"Password must be at least 8 characters"}),400
-    return jsonify({
-        "message":"registeration unsucessfull , you are already registered or username already used or same mobile_no"
-    }),400
-        
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(message="Invalid registration details."), 400
+    email = str(data.get("email", "")).strip().lower()
+    username = str(data.get("username", "")).strip()
+    password = data.get("password", "")
+    mobile = str(data.get("mobile_no", "")).strip() or None
+    if not email or "@" not in email or not username or not isinstance(password, str):
+        return jsonify(message="Email, username, and password are required."), 400
+    if app.config.get("PORTFOLIO_INTERACTIVE"):
+        if not email.endswith(("@example.com", "@example.org", "@example.net")):
+            return jsonify(message="Use a fictional email address ending in @example.com."), 400
+        mobile = None
+    if not 8 <= len(password) <= 128 or len(email) > 254 or len(username) > 80:
+        return jsonify(message="Use a password of 8 to 128 characters and a short username."), 400
+    try:
+        app.security.datastore.create_user(
+            email=email, username=username, password=hash_password(password),
+            mobile_no=mobile, roles=["patient"],
+        )
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(message="That email, username, or phone number is already registered."), 409
+    return jsonify(message="Registration successful. You can now log in."), 201
+
 
 @app.route("/api/login",methods=["POST"])
 def login_patient():
@@ -80,16 +94,24 @@ def patient_info():
 @auth_required("token")
 @roles_required("patient")
 def cancel(appoint_id):
-    appointment=Appointment.query.get(appoint_id)
-    appointment.status="cancel"
-    date=Doctor_Availability.query.filter_by(date=appointment.date,starttime=appointment.start_time,endtime=appointment.end_time).first()
-    date.is_booked=False
+    appointment = Appointment.query.filter_by(
+        id=appoint_id, patient_id=current_user.id, status="booked"
+    ).with_for_update().first()
+    if appointment is None:
+        return jsonify(message="Appointment unavailable."), 404
+
+    slot = Doctor_Availability.query.filter_by(
+        doctor_id=appointment.doctor_id, date=appointment.date,
+        starttime=appointment.start_time, endtime=appointment.end_time,
+    ).with_for_update().first()
+    if slot is not None:
+        slot.is_booked = False
+    appointment.status = "cancel"
+    if appointment.treatment is not None:
+        db.session.delete(appointment.treatment)
     db.session.commit()
-    db.session.delete(appointment.treatment)
-    db.session.commit()
-    return jsonify({
-        "message":"appointment is successfully cancelled"
-    })
+    return jsonify(message="Appointment cancelled.")
+
 
 @app.route("/api/patient/dashboard/history")
 @auth_required("token")
@@ -141,32 +163,28 @@ def doctor_details(doct_id):
 def booking(doct_id):
 
     if request.method == "POST":
-        data = request.get_json()
-        date = datetime.strptime(data["date"], "%Y-%m-%d").date()
-        start = datetime.strptime(data["start_time"], "%H:%M")
-        end = start + timedelta(hours=1)
-        appointment = Appointment(
-            patient_id=current_user.id,
-            doctor_id=doct_id,
-            date=date,
-            start_time=start.time(),
-            end_time=end.time(),
-            status="booked"
-        )
-        
-        db.session.add(appointment)
+        data = request.get_json(silent=True) or {}
+        try:
+            day = datetime.strptime(data["date"], "%Y-%m-%d").date()
+            start = datetime.strptime(data["start_time"], "%H:%M").time()
+        except (KeyError, TypeError, ValueError):
+            return jsonify(message="Invalid appointment date or time."), 400
+
+        slot = Doctor_Availability.query.filter_by(
+            doctor_id=doct_id, date=day, starttime=start,
+            is_available=True, is_booked=False,
+        ).with_for_update().first()
+        if slot is None or day < datetime.today().date():
+            return jsonify(message="That appointment slot is unavailable."), 409
+
+        slot.is_booked = True
+        db.session.add(Appointment(
+            patient_id=current_user.id, doctor_id=doct_id, date=day,
+            start_time=slot.starttime, end_time=slot.endtime,
+            status="booked", treatment=Treatment(),
+        ))
         db.session.commit()
-        date=Doctor_Availability.query.filter_by(date=date,starttime=start.time(),endtime=end.time()).first()
-        date.is_booked=True
-
-        treatment = Treatment(appointment_id=appointment.id)
-        db.session.add(treatment)
-        db.session.commit()
-
-        return jsonify({
-            "message": "Appointment book successfully"
-        }), 200
-
+        return jsonify(message="Appointment booked successfully."), 200
 
     if request.method == "GET":
 
@@ -221,6 +239,13 @@ def edit():
         user = current_user
         data = request.get_json()
 
+        if app.config.get("PORTFOLIO_INTERACTIVE"):
+            email = str(data.get("email", "")).strip().lower()
+            if email != user.email and not email.endswith(("@example.com", "@example.org", "@example.net")):
+                return {"message": "Use a fictional email ending in @example.com."}, 400
+            data["email"] = email
+            data["mobile_no"] = None
+
         email_exists = User.query.filter_by(email=data["email"]).first()
         mobile_exists = User.query.filter_by(mobile_no=data["mobile_no"]).first()
         username_exists=User.query.filter_by(username=data["username"]).first()
@@ -228,7 +253,7 @@ def edit():
         if email_exists and email_exists.id != user.id:
             return {"message": "Email already exists"}, 400
 
-        if mobile_exists and mobile_exists.id != user.id:
+        if data["mobile_no"] and mobile_exists and mobile_exists.id != user.id:
             return {"message": "Mobile number already exists"}, 400
 
         if username_exists and username_exists.id != user.id:
@@ -255,28 +280,28 @@ def deaprtment__S(department):
         "departments":departments
     })
         
-@app.route("/api/patient/export")
-# @auth_required("auth-token")
-# @roles_required("patient")
+@app.get("/api/patient/export")
+@auth_required("token", "session")
+@roles_required("patient")
 def export():
-    id=current_user.id
-    result=csv_report.delay(id)
-    return jsonify({
-        "id":result.id,
-        "status":"started"
-    })
-    
-@app.route("/api/patient/download/<id>")
-def export_csv(id):
-    result=AsyncResult(id)
-    if not result.ready():
-        return jsonify({
-            "status":"processing"
-        })
-        
-    if result.result == None:
-        return jsonify({
-            "status":"failed"
-        })
-    return send_from_directory("static",result.result)
-    
+    output = StringIO()
+    rows = csv.writer(output)
+    rows.writerow(["Appointment date", "Doctor", "Diagnosis", "Prescription", "Notes"])
+    for appointment in current_user.appointments_as_patient:
+        treatment = appointment.treatment
+        if appointment.status == "completed" and treatment is not None:
+            values = [appointment.doctor.username, treatment.diagnosis,
+                      treatment.prescription, treatment.notes]
+            fields = []
+            for value in values:
+                value = value or ""
+                if value.lstrip().startswith(("=", "+", "-", "@")):
+                    value = "'" + value
+                fields.append(value)
+            rows.writerow([appointment.date, *fields])
+
+    return Response(
+        output.getvalue(), mimetype="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="appointment-history.csv"',
+                 "Cache-Control": "no-store"},
+    )

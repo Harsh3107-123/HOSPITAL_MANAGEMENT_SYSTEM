@@ -1,0 +1,92 @@
+import os
+import smtplib
+import ssl
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from hmac import compare_digest
+
+import requests
+from flask import Blueprint, abort, current_app, jsonify, request
+from sqlalchemy import text
+
+from .database import db
+from .models import Appointment, HostedJobRun
+
+
+jobs = Blueprint("hosted_jobs", __name__)
+
+
+def run_once(job, period, deliver):
+    if db.engine.dialect.name == "postgresql":
+        db.session.execute(text("SELECT pg_advisory_xact_lock(706343)"))
+    if db.session.get(HostedJobRun, (job, period)) is not None:
+        db.session.rollback()
+        return "already sent"
+    try:
+        deliver()
+        db.session.add(HostedJobRun(job=job, period=period))
+        db.session.commit()
+    except (requests.RequestException, OSError, smtplib.SMTPException):
+        db.session.rollback()
+        current_app.logger.warning("Delivery failed for %s", job)
+        return "delivery failed"
+    return "sent"
+
+
+@jobs.get("/api/cron/hospital")
+def send_scheduled_jobs():
+    secret = os.getenv("CRON_SECRET")
+    supplied = request.headers.get("Authorization", "")
+    if not secret or not compare_digest(supplied, f"Bearer {secret}"):
+        abort(401)
+    if not current_app.config.get("PORTFOLIO_INTERACTIVE"):
+        return jsonify(message="Interactive database setup is required."), 503
+
+    today = datetime.now(timezone.utc).date()
+    results = {}
+    webhook = os.getenv("HOSPITAL_REMINDER_WEBHOOK")
+    if webhook:
+        def remind():
+            appointments = Appointment.query.filter_by(date=today, status="booked").all()
+            message = f"Hospital portfolio demo: {len(appointments)} sample appointment(s) today."
+            if appointments:
+                times = sorted(item.start_time.strftime("%H:%M") for item in appointments)
+                message += " Times: " + ", ".join(times)
+            requests.post(webhook, json={"text": message}, timeout=10).raise_for_status()
+
+        results["reminders"] = run_once("reminders", today.isoformat(), remind)
+    else:
+        results["reminders"] = "delivery destination missing"
+
+    if today.day == 1:
+        smtp = {key: os.getenv(f"HOSPITAL_SMTP_{key}") for key in (
+            "HOST", "PORT", "USER", "PASSWORD", "FROM", "TO",
+        )}
+        if all(smtp[key] for key in ("HOST", "USER", "PASSWORD", "FROM", "TO")):
+            end = today
+            start = (today - timedelta(days=1)).replace(day=1)
+
+            def send_report():
+                statuses = db.session.query(Appointment.status).filter(
+                    Appointment.date >= start, Appointment.date < end,
+                )
+                counts = Counter(status for (status,) in statuses)
+                message = EmailMessage()
+                message["Subject"] = f"Hospital demo appointment report for {start:%B %Y}"
+                message["From"] = smtp["FROM"]
+                message["To"] = smtp["TO"]
+                message.set_content(
+                    "Fictional appointment summary\n" +
+                    "\n".join(f"{name}: {counts[name]}" for name in ("booked", "completed", "cancel"))
+                )
+                with smtplib.SMTP(smtp["HOST"], int(smtp["PORT"] or "587"), timeout=10) as mail:
+                    mail.starttls(context=ssl.create_default_context())
+                    mail.login(smtp["USER"], smtp["PASSWORD"])
+                    mail.send_message(message)
+
+            results["monthly_report"] = run_once("monthly_report", start.isoformat(), send_report)
+        else:
+            results["monthly_report"] = "email configuration missing"
+
+    return jsonify(results), 502 if "delivery failed" in results.values() else 200

@@ -12,11 +12,15 @@
     {% if config.PORTFOLIO_DEMO %}
     <aside class="container alert alert-info mt-3">
         <strong>Portfolio demo</strong>
+        {% if config.PORTFOLIO_INTERACTIVE %}
+        <p class="mb-1" data-interactive-demo>Use fictional information only. You can register a sample account, try appointment workflows, and download appointment history.</p>
+        {% else %}
         <p class="mb-1">All records are fictional. Browse sample appointments and dashboards. Changes, reminders, and reports are disabled.</p>
+        {% endif %}
         <ul class="mb-0">
             <li>Patient: <code>patient1@gmail.com</code> / <code>patient1@123</code></li>
             <li>Doctor: <code>doctor1@gmail.com</code> / <code>doctor1@123</code></li>
-            <li>Admin: <code>admin123@gmail.com</code> / <code>admin@123</code></li>
+            {% if not config.PORTFOLIO_INTERACTIVE %}<li>Admin: <code>admin123@gmail.com</code> / <code>admin@123</code></li>{% endif %}
         </ul>
     </aside>
     {% endif %}

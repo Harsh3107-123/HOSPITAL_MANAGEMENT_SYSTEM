@@ -65,16 +65,22 @@ class Doctor(Resource):
     @roles_required("doctor")
     
     def put(self,appointment_id):
-        appointment=Appointment.query.get(appointment_id)
+        appointment = Appointment.query.filter_by(id=appointment_id, doctor_id=current_user.id).with_for_update().first()
+        if appointment is None:
+            return {"message": "Appointment unavailable."}, 404
         data=request.get_json()
         if data["message"]=="completed":
             appointment.status="completed"
         elif data["message"]=="cancel":
             appointment.status="cancel"
-            date=Doctor_Availability.query.filter_by(date=appointment.date,starttime=appointment.start_time,endtime=appointment.end_time).first()
-            date.is_booked=False
-            db.session.delete(appointment.treatment)
-            db.session.commit()
+            slot = Doctor_Availability.query.filter_by(
+                doctor_id=appointment.doctor_id, date=appointment.date,
+                starttime=appointment.start_time, endtime=appointment.end_time,
+            ).with_for_update().first()
+            if slot is not None:
+                slot.is_booked = False
+            if appointment.treatment is not None:
+                db.session.delete(appointment.treatment)
 
         db.session.commit()
         return {"message":"status is updated successfully"}
@@ -85,9 +91,14 @@ class Doctor_patient(Resource):
      
     def put(self,appointment_id):
         args=parser.parse_args()
-        appointment=Appointment.query.get(appointment_id)
+        appointment = Appointment.query.filter_by(id=appointment_id, doctor_id=current_user.id).with_for_update().first()
+        if appointment is None:
+            return {"message": "Appointment unavailable."}, 404
         appointment.visit_type=args["visit_type"]
-        treatment=appointment.treatment
+        treatment = appointment.treatment
+        if treatment is None:
+            treatment = Treatment(appointment=appointment)
+            db.session.add(treatment)
         treatment.test_done=args["test_done"]
         treatment.diagnosis=args["diagnosis"]
         treatment.prescription=args["prescription"]
@@ -99,7 +110,7 @@ class Doctor_patient(Resource):
     @roles_required("doctor")
      
     def get(self,patient_id):
-        appointments=Appointment.query.filter_by(patient_id=patient_id,status="completed").all()
+        appointments=Appointment.query.filter_by(patient_id=patient_id, doctor_id=current_user.id, status="completed").all()
         all_hist=[]
         hist={"id":"","visit_type":"","test_done":"","diagnosis":"","prescription":"","notes":""}
         if appointments:
@@ -169,6 +180,8 @@ class Doctor_Available(Resource):
 
         return result
         
+    @auth_required("token")
+    @roles_required("doctor")
     def post(self):
         data = request.get_json()
 

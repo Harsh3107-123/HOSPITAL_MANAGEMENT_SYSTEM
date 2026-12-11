@@ -78,5 +78,9 @@ class Doctor_Availability(db.Model):
     endtime=db.Column(db.Time,nullable=False)
     is_available=db.Column(db.Boolean,default=False)
     is_booked=db.Column(db.Boolean,default=False)
-    
-    
+
+
+class HostedJobRun(db.Model):
+    __tablename__ = "hosted_job_run"
+    job = db.Column(db.String, primary_key=True)
+    period = db.Column(db.String, primary_key=True)
